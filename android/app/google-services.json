@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "684462747401",
+    "project_id": "night-owl-50d86",
+    "storage_bucket": "night-owl-50d86.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:684462747401:android:2a1e8c0a3a6f533258add8",
+        "android_client_info": {
+          "package_name": "com.comsats.nightowl.night_owl"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAK7KKZWxJOvco3wqSxhLoHXdOXqQ0xnDA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

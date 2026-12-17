@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Night Owl · Live location</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    :root {
+      --night: #F8F2DC; --surface: #EBE3C0; --amber: #514A36; --ink: #2F2A1D;
+      --muted: #7A7356; --danger: #B23A2B; --safe: #557A36;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    #map { position: absolute; inset: 0 0 190px 0; }
+    #panel { position: absolute; left: 0; right: 0; bottom: 0; min-height: 190px;
+      background: var(--surface); border-radius: 22px 22px 0 0; padding: 18px 20px; }
+    h1 { font-size: 20px; margin: 0 0 6px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .muted { color: var(--muted); font-size: 14px; margin: 4px 0; }
+    .chip { padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 700;
+      background: rgba(81,74,54,.12); color: var(--amber); white-space: nowrap; }
+    .chip.danger { background: rgba(178,58,43,.15); color: var(--danger); }
+    .chip.safe { background: rgba(85,122,54,.15); color: var(--safe); }
+    .actions { display: flex; gap: 10px; margin-top: 14px; }
+    .btn { flex: 1; text-align: center; padding: 12px; border-radius: 12px; font-weight: 600;
+      text-decoration: none; color: var(--night); background: var(--amber); }
+    .btn.outline { background: transparent; color: var(--ink); border: 1.5px solid #B8B28A; }
+    .btn.danger { background: var(--danger); color: #fff; }
+    #error { padding: 40px 24px; text-align: center; display: none; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div id="panel">
+    <div class="row">
+      <h1 id="title">Loading live location…</h1>
+      <span id="status" class="chip"></span>
+    </div>
+    <p class="muted" id="dest"></p>
+    <p class="muted" id="updated"></p>
+    <div class="actions">
+      <a class="btn" id="call" href="#" style="display:none">Call</a>
+      <a class="btn outline" id="gmaps" href="#" target="_blank" rel="noopener">Open in Google Maps</a>
+    </div>
+    <div class="actions" id="emergency" style="display:none">
+      <a class="btn danger" href="tel:15">Call Police (15)</a>
+      <a class="btn danger" href="tel:1122">Rescue (1122)</a>
+    </div>
+  </div>
+  <div id="error"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+    // Firebase Web app config for night-owl-50d86 (public by design; reads are limited by firestore.rules).
+    const firebaseConfig = {
+      apiKey: "AIzaSyCL-7zhEH0jUlnetiiNzLtYO7HVdLeAHu8",
+      authDomain: "night-owl-50d86.firebaseapp.com",
+      projectId: "night-owl-50d86",
+      appId: "1:684462747401:web:e99d84322e91f91458add8",
+    };
+
+    const STATUS = {
+      walking: ["WALKING", ""], active: ["WALKING", ""],
+      arrived: ["ARRIVED SAFELY", "safe"], safe: ["SAFE", "safe"],
+      sos: ["SOS", "danger"], overdue: ["OVERDUE", "danger"],
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const trackId = new URLSearchParams(location.search).get("id");
+
+    function fail(message) {
+      $("map").style.display = "none";
+      $("panel").style.display = "none";
+      $("error").style.display = "block";
+      $("error").textContent = message;
+    }
+
+    if (!trackId) {
+      fail("This live-location link is incomplete.");
+    } else {
+      const map = L.map("map", { zoomControl: false }).setView([33.7463, 72.7867], 15);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap contributors", maxZoom: 19,
+      }).addTo(map);
+      let person, destination, first = true;
+
+      const db = getFirestore(initializeApp(firebaseConfig));
+      onSnapshot(doc(db, "live_tracks", trackId), (snap) => {
+        if (!snap.exists()) return fail("This live location is no longer available.");
+        const t = snap.data();
+        const name = t.ownerName || "Night Owl user";
+        $("title").textContent = t.partnerName ? `${name} is walking with ${t.partnerName}` : name;
+        const [label, cls] = STATUS[t.status] || [String(t.status || "").toUpperCase(), ""];
+        $("status").textContent = label;
+        $("status").className = "chip " + cls;
+        $("emergency").style.display = cls === "danger" ? "flex" : "none";
+        $("dest").textContent = t.destination ? `Heading to ${t.destination.address || "destination"}` : "";
+        const updated = t.updatedAt ? t.updatedAt.toDate() : null;
+        $("updated").textContent = updated ? `Last update ${updated.toLocaleTimeString()}` : "";
+        if (t.ownerPhone) {
+          $("call").style.display = "block";
+          $("call").href = `tel:${t.ownerPhone}`;
+          $("call").textContent = `Call ${name.split(" ")[0]}`;
+        }
+        if (t.location) {
+          const pos = [t.location.lat, t.location.lng];
+          if (!person) person = L.circleMarker(pos, { radius: 10, color: "#F8F2DC", weight: 3,
+            fillColor: cls === "danger" ? "#B23A2B" : "#514A36", fillOpacity: 1 }).addTo(map);
+          person.setLatLng(pos);
+          person.setStyle({ fillColor: cls === "danger" ? "#B23A2B" : "#514A36" });
+          $("gmaps").href = `https://maps.google.com/?q=${pos[0]},${pos[1]}`;
+          if (first) { map.setView(pos, 16); first = false; } else { map.panTo(pos); }
+        }
+        if (t.destination && !destination) {
+          destination = L.circleMarker([t.destination.lat, t.destination.lng], {
+            radius: 8, color: "#8A8460", weight: 3, fillOpacity: 0.3 }).addTo(map);
+        }
+      }, (err) => fail("Could not load the live location: " + err.message));
+    }
+  </script>
+</body>
+</html>

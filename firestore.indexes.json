@@ -1,0 +1,30 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "walk_requests",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "gender", "order": "ASCENDING" },
+        { "fieldPath": "departAt", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "walk_requests",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "arrivalDeadline", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "walk_sessions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "participants", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}
